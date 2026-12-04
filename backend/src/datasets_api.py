@@ -2,12 +2,14 @@ import csv
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 
 from src.business.profile import PROFILE
 from src.csv_input import FIELDS, MAX_BYTES, parse_csv
 from src.datasets import list_datasets, read_dataset, save_dataset
+from src.reviews_api import REVIEW_LOCK_KEY
 from src.security import identity, require_role
 from src.storage import engine
 
@@ -58,6 +60,8 @@ def persist_upload(raw, name, email):
     if not name:
         raise HTTPException(422, "Dataset name is blank")
     with engine.begin() as conn:
+        # 与清单签发共用一把事务锁：标签更正与签发按实际生效顺序串行。
+        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": REVIEW_LOCK_KEY})
         dataset, created = save_dataset(conn, name, rows, email)
     return JSONResponse({"dataset": jsonable_encoder(dataset), "created": created},
                         status_code=201 if created else 200)

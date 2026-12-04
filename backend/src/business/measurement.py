@@ -25,9 +25,11 @@ def features(row):
 def config(options):
     if options.keys() - {"confidence_min", "bench_minutes"}:
         raise ValueError("未知再研分线参数")
-    confidence = options.get("confidence_min", 0.58)
+    # 缺省时由历史班次回放自动挑门槛；显式传入则作为本班人工覆盖值。
+    confidence = options.get("confidence_min")
     minutes = options.get("bench_minutes", 11)
-    if type(confidence) not in (float, int) or not 0.34 <= confidence <= 0.95:
+    if confidence is not None and (
+            type(confidence) not in (float, int) or not 0.34 <= confidence <= 0.95):
         raise ValueError("最小票率必须在 0.34–0.95")
     if type(minutes) is not int or not 0 <= minutes <= 180:
         raise ValueError("工位再研分钟须为 0–180 的整数")
